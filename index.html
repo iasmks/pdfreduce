@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pro PDF Compressor</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+    <style>
+        :root {
+            --primary-color: #4f46e5;
+            --primary-hover: #4338ca;
+            --bg-color: #f3f4f6;
+            --card-bg: #ffffff;
+            --text-main: #1f2937;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        .container {
+            background: var(--card-bg);
+            padding: 2rem;
+            border-radius: 1rem;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 500px;
+            text-align: center;
+        }
+
+        h1 { margin-bottom: 0.5rem; color: var(--primary-color); }
+        p { color: #6b7280; margin-bottom: 1.5rem; }
+
+        .upload-area {
+            border: 2px dashed #d1d5db;
+            padding: 2rem;
+            border-radius: 0.75rem;
+            cursor: pointer;
+            transition: border-color 0.3s;
+            margin-bottom: 1rem;
+        }
+
+        .upload-area:hover { border-color: var(--primary-color); }
+
+        input[type="file"] { display: none; }
+
+        .input-group {
+            margin: 1.5rem 0;
+            text-align: left;
+        }
+
+        label { display: block; font-weight: 600; margin-bottom: 0.5rem; }
+
+        input[type="number"] {
+            width: 100%;
+            padding: 0.75rem;
+            border: 1px solid #d1d5db;
+            border-radius: 0.5rem;
+            box-sizing: border-box;
+        }
+
+        button {
+            width: 100%;
+            background: var(--primary-color);
+            color: white;
+            padding: 0.75rem;
+            border: none;
+            border-radius: 0.5rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        button:hover { background: var(--primary-hover); }
+
+        #status { margin-top: 1rem; font-size: 0.9rem; }
+
+        .download-btn {
+            display: none;
+            margin-top: 1rem;
+            background: #10b981;
+            text-decoration: none;
+            color: white;
+            padding: 0.75rem;
+            border-radius: 0.5rem;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>PDF Compressor</h1>
+    <p>Apni file upload karein aur size set karein</p>
+
+    <div class="upload-area" onclick="document.getElementById('fileInput').click()">
+        <span id="fileName">PDF File Chunein</span>
+        <input type="file" id="fileInput" accept="application/pdf">
+    </div>
+
+    <div class="input-group">
+        <label>Target Size (KB mein):</label>
+        <input type="number" id="targetSize" placeholder="Example: 200" min="1">
+    </div>
+
+    <button onclick="compressPDF()">Compress PDF</button>
+
+    <div id="status"></div>
+    <a id="downloadLink" class="download-btn">Download Compressed PDF</a>
+</div>
+
+<script>
+    const fileInput = document.getElementById('fileInput');
+    const fileNameDisplay = document.getElementById('fileName');
+    const status = document.getElementById('status');
+    const downloadLink = document.getElementById('downloadLink');
+
+    fileInput.addEventListener('change', (e) => {
+        if(e.target.files[0]) {
+            fileNameDisplay.innerText = e.target.files[0].name;
+            status.innerText = `Original Size: ${(e.target.files[0].size / 1024).toFixed(2)} KB`;
+        }
+    });
+
+    async function compressPDF() {
+        const file = fileInput.files[0];
+        const targetKB = document.getElementById('targetSize').value;
+
+        if (!file || !targetKB) {
+            alert("Kripya file aur target size dono bharein!");
+            return;
+        }
+
+        status.innerText = "Processing... Please wait.";
+        downloadLink.style.display = "none";
+
+        try {
+            const arrayBuffer = await file.arrayBuffer();
+            const pdfDoc = await PDFLib.PDFDocument.load(arrayBuffer);
+            
+            /* Note: Browser-side compression basically metadata remove 
+               karke aur internal structures clean karke size kam karti hai.
+            */
+            const compressedPdfBytes = await pdfDoc.save({
+                useObjectStreams: true,
+                addDefaultPage: false,
+                updateFieldAppearances: false
+            });
+
+            const blob = new Blob([compressedPdfBytes], { type: 'application/pdf' });
+            const compressedSize = (blob.size / 1024).toFixed(2);
+
+            status.innerHTML = `<strong>Done!</strong> Naya Size: ${compressedSize} KB`;
+            
+            const url = URL.createObjectURL(blob);
+            downloadLink.href = url;
+            downloadLink.download = `compressed_${file.name}`;
+            downloadLink.style.display = "block";
+            downloadLink.innerText = `Download (${compressedSize} KB)`;
+
+        } catch (error) {
+            console.error(error);
+            status.innerText = "Kuch galat hua. Kripya doobara koshish karein.";
+        }
+    }
+</script>
+
+</body>
+</html>
